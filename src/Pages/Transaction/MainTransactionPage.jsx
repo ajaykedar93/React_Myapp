@@ -101,16 +101,30 @@ export default function MainTransactionPage() {
 
   const saveDetails = async () => {
     if (!selectedDate) return showPopup("Please select a date", "error");
-    const ids = dailyTransactions.map((t) => t.daily_transaction_id);
-    if (ids.length === 0) return showPopup("No transactions to save", "info");
+
+    // Save ONLY the transactions currently listed as unsaved.
+    const ids = suggestions
+      .map((t) => t.daily_transaction_id)
+      .filter((id) => id !== null && id !== undefined);
+
+    if (ids.length === 0) {
+      return showPopup("No unsaved transactions to save", "info");
+    }
+
     try {
       setLoading(true);
       await axios.post(`${API_MAIN}/save`, {
         date: selectedDate,
         daily_transaction_ids: ids,
       });
+
       showPopup("Transactions saved successfully", "success");
-      await Promise.all([fetchAllForDate(selectedDate), fetchMainTransactions(selectedDate)]);
+
+      // Refresh both lists so the saved transactions disappear from Unsaved.
+      await Promise.all([
+        fetchAllForDate(selectedDate),
+        fetchMainTransactions(selectedDate),
+      ]);
     } catch (e) {
       console.error(e);
       showPopup("Failed to save transactions", "error");
@@ -274,11 +288,9 @@ export default function MainTransactionPage() {
     return subcategories.filter((s) => Number(s.category_id) === cid);
   }, [subcategories, editModal.form.category_id]);
 
-  // Hide Save Details when the selected date already exists in All Main Transactions.
-  const selectedDateAlreadySaved = useMemo(
-    () => Boolean(selectedDate) && mainTransactions.some((mt) => getDateKey(mt.date) === selectedDate),
-    [mainTransactions, selectedDate]
-  );
+  // The Save button is controlled by the actual unsaved list.
+  // One or more unsaved transactions = show button; zero = hide button.
+  const hasUnsavedTransactions = suggestions.length > 0;
 
   return (
     /* ✅ ONLY CHANGE: remove outside padding */
@@ -310,7 +322,8 @@ export default function MainTransactionPage() {
         .btn.btn-sm{min-height:26px;padding:3px 7px;font-size:10.5px;line-height:1.2}
         .tx-actions{display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-end;gap:6px;margin-top:10px;position:relative;clear:both}
         .tx-actions .btn{flex:0 0 auto}
-        .btn-solid{background:var(--brand-grad);color:#fff;border:0;box-shadow:0 5px 13px rgba(79,70,229,.2)}
+        .btn-solid{background:var(--brand-grad);color:#fff;border:0;box-shadow:0 5px 13px rgba(79,70,229,.2);min-height:42px;padding:10px 16px;font-size:13px;border-radius:11px}
+        .btn-solid:focus-visible,.btn-outline:focus-visible,.btn:focus-visible{outline:3px solid rgba(79,70,229,.28);outline-offset:2px}
         .btn-solid:hover{color:#fff;filter:brightness(1.04);transform:translateY(-1px);box-shadow:0 8px 18px rgba(79,70,229,.25)}
         .btn-outline{background:#fff;border:1px solid #d0d5dd;color:var(--ink-700);border-style:solid}
         .btn-outline:hover{background:#f5f7ff;color:#3730a3;border-color:#c7d2fe}
@@ -402,6 +415,67 @@ export default function MainTransactionPage() {
         @keyframes cardIn{from{opacity:0;transform:translateY(7px)}to{opacity:1;transform:translateY(0)}}
         @keyframes toastPop{from{opacity:0;transform:translate(-50%,-46%) scale(.96)}to{opacity:1;transform:translate(-50%,-50%) scale(1)}}
         @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;scroll-behavior:auto!important;transition-duration:.01ms!important}}
+
+        /* Refined visual layer: stronger contrast, readable text and polished interactions. */
+        .page-wrap{padding-top:clamp(14px,2.2vw,28px);padding-bottom:32px}
+        .page-wrap>.d-flex{padding:8px 2px 18px;border-bottom:1px solid rgba(148,163,184,.22);margin-bottom:18px!important}
+        .title{line-height:1.2;text-shadow:0 1px 0 rgba(255,255,255,.8)}
+        .card-ui{background:linear-gradient(145deg,#fff 0%,#fbfcff 100%);border:1px solid #e2e8f0;box-shadow:0 7px 22px rgba(15,23,42,.055),0 1px 2px rgba(15,23,42,.035);}
+        .card-ui h5{display:flex;align-items:center;gap:9px;font-size:16px!important;line-height:1.35;font-weight:850;letter-spacing:-.25px;color:#172554!important;margin-bottom:14px!important}
+        .card-ui h5:before{content:"";width:4px;height:19px;flex:0 0 4px;border-radius:10px;background:linear-gradient(180deg,#6366f1,#06b6d4);box-shadow:0 2px 7px rgba(79,70,229,.2)}
+        .form-label{display:block;margin-bottom:7px;font-size:12px;font-weight:800;letter-spacing:.2px;color:#344054}
+        .form-control,.form-select{min-height:44px;padding:9px 12px;background-color:#fff;font-size:14px;font-weight:550;color:#101828;border-color:#cbd5e1;border-radius:11px}
+        .form-control::placeholder{color:#98a2b3;opacity:1}
+        .form-control:focus,.form-select:focus{border-color:#6366f1;box-shadow:0 0 0 4px rgba(99,102,241,.14)}
+        .btn-solid{min-height:44px;padding:11px 18px;border-radius:12px;font-size:13px;font-weight:800;letter-spacing:.1px;box-shadow:0 7px 17px rgba(79,70,229,.22)}
+        .btn-solid:hover{transform:translateY(-2px);box-shadow:0 11px 22px rgba(79,70,229,.27)}
+        .btn-outline{min-height:44px;padding:10px 16px;border-radius:11px;font-size:13px;font-weight:800;border-color:#cbd5e1}
+        .btn,.btn-solid,.btn-outline{cursor:pointer;transition:transform .18s ease,box-shadow .18s ease,background-color .18s ease,border-color .18s ease}
+        .btn:not(:disabled):hover{transform:translateY(-1px);box-shadow:0 5px 12px rgba(15,23,42,.10)}
+        .tx-card{border-color:#e2e8f0;background:linear-gradient(145deg,#fff 0%,#fcfdff 100%);box-shadow:0 4px 14px rgba(15,23,42,.045)}
+        .tx-card:hover{border-color:#c7d2fe;box-shadow:0 12px 24px rgba(49,46,129,.09)}
+        .tx-title{font-size:14px;line-height:1.45;font-weight:850;color:#101828}
+        .tx-sub{font-size:12.5px;line-height:1.55;font-weight:550;color:#475467}
+        .tx-row{font-size:13px;line-height:1.5;color:#344054}
+        .tx-amt{font-size:16px;font-weight:900;color:#111827;letter-spacing:0;font-variant-numeric:tabular-nums}
+        .badge{padding:6px 10px;font-size:10px;letter-spacing:.55px;font-weight:900}
+        .table-responsive{border:1px solid #e2e8f0;border-radius:13px;background:#fff}
+        .table{margin-bottom:0;color:#344054}
+        .table thead th{background:linear-gradient(110deg,#172554,#263b69);color:#fff;padding:14px 12px;font-size:11px;line-height:1.4;letter-spacing:.55px}
+        .table td{padding:12px;font-size:13px;line-height:1.5;color:#344054;vertical-align:middle}
+        .table tbody tr:nth-child(even) td{background:#f8fafc}
+        .table tbody tr:hover td{background:#eef2ff;color:#172554}
+        .text-muted{color:#667085!important}
+        .loading-panel{border-radius:18px;box-shadow:0 18px 50px rgba(15,23,42,.18)}
+        .modal-sheet{background:linear-gradient(145deg,#fff,#fbfcff)!important}
+        .toast{font-size:13px;min-height:46px}
+        @media(max-width:767.98px){
+          .page-wrap{padding:12px 10px 26px}
+          .page-wrap>.d-flex{align-items:flex-start!important;padding:8px 2px 15px;margin-bottom:14px!important}
+          .title{font-size:clamp(22px,6vw,27px);padding:5px 0}
+          .title:before{height:24px;margin-right:9px}
+          .page-wrap>.d-flex .btn-solid{width:100%;min-height:44px;margin-top:8px!important}
+          .card-ui{padding:15px;border-radius:16px;margin-bottom:14px!important}
+          .card-ui h5{font-size:15px!important;margin-bottom:13px!important}
+          .form-control,.form-select{min-height:46px;font-size:14px}
+          .btn-solid,.btn-outline{min-height:42px;padding:10px 13px;font-size:12px}
+          .btn{min-height:32px;padding:6px 9px;font-size:11.5px}
+          .btn.btn-sm{min-height:30px;padding:5px 8px;font-size:11px}
+          .tx-card{padding:14px;border-radius:14px}
+          .tx-title{font-size:14px}
+          .tx-sub{font-size:12.5px;line-height:1.55}
+          .tx-amt{font-size:16px}
+          .tx-actions{gap:8px}
+          .tx-actions .btn{min-height:32px;padding:6px 11px;font-size:11px}
+          .mobile-view .card-ui{overflow:visible}
+        }
+        @media(max-width:380px){
+          .page-wrap{padding-left:8px;padding-right:8px}
+          .card-ui{padding:12px}
+          .tx-card{padding:12px}
+          .tx-sub{font-size:12px}
+          .tx-amt{font-size:15px}
+        }
 `}</style>
 
       {/* Clear loading overlay: no blur filter, no blurred page content */}
@@ -635,14 +709,15 @@ export default function MainTransactionPage() {
         {/* Header */}
         <div className="d-flex justify-content-between align-items-center flex-wrap mb-3">
           <h3 className="title m-0">Main Transactions</h3>
-          {!selectedDateAlreadySaved && (
+          {hasUnsavedTransactions && (
             <button
               className="btn-solid mt-2 mt-sm-0"
               onClick={saveDetails}
               disabled={loading || !selectedDate}
               type="button"
+              aria-label={`Save ${suggestions.length} unsaved transaction${suggestions.length === 1 ? "" : "s"}`}
             >
-              Save Details
+              Save Transactions ({suggestions.length})
             </button>
           )}
         </div>
